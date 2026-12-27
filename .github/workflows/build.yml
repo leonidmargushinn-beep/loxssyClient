@@ -13,20 +13,35 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Java 21
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Find and extract sources
+        run: |
+          ZIP=$(find . -maxdepth 2 -iname '*.zip' | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "Source ZIP not found"
+            exit 1
+          fi
+          mkdir extracted
+          unzip -o "$ZIP" -d extracted
+          BUILD=$(find extracted -name build.gradle -print -quit)
+          if [ -z "$BUILD" ]; then
+            echo "build.gradle not found in ZIP"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$BUILD")" >> "$GITHUB_ENV"
 
       - name: Build JAR
-        run: gradle build
+        run: |
+          cd "$PROJECT_DIR"
+          gradle build
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
           name: LoxssyClient-build
-          path: build/libs/*.jar
+          path: extracted/**/build/libs/*.jar
